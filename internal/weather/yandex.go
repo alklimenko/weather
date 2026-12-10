@@ -24,11 +24,11 @@ func NewYandex() Weather {
 }
 
 var citiesIdsYandex = map[CityName]string{
-	Chelyabinsk:    "chelyabinsk",
-	Moskow:         "moscow",
-	Irkutsk:        "irkutsk",
-	Vladivostok:    "vladivostok",
-	SanktPeterburg: "saint-petersburg",
+	Chelyabinsk:     "chelyabinsk",
+	Moscow:          "moscow",
+	Irkutsk:         "irkutsk",
+	Vladivostok:     "vladivostok",
+	SaintPetersburg: "saint-petersburg",
 }
 
 func (g *yandexWeather) getCityId(city CityName) (string, error) {

@@ -17,11 +17,11 @@ func NewRambler() Weather {
 }
 
 var citiesIdsRambler = map[CityName]string{
-	Chelyabinsk:    "v-chelyabinske",
-	Moskow:         "v-moskve",
-	Irkutsk:        "v-irkutske",
-	Vladivostok:    "vo-vladivostoke",
-	SanktPeterburg: "v-sankt-peterburge",
+	Chelyabinsk:     "v-chelyabinske",
+	Moscow:          "v-moskve",
+	Irkutsk:         "v-irkutske",
+	Vladivostok:     "vo-vladivostoke",
+	SaintPetersburg: "v-sankt-peterburge",
 }
 
 type Date time.Time

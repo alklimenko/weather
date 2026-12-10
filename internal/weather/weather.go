@@ -13,14 +13,14 @@ import (
 type CityName string
 
 const (
-	Chelyabinsk    CityName = "Челябинск"
-	Moskow         CityName = "Москва"
-	Irkutsk        CityName = "Иркутск"
-	SanktPeterburg CityName = "Санкт-Петербург"
-	Vladivostok    CityName = "Владивосток"
+	Chelyabinsk     CityName = "Челябинск"
+	Moscow          CityName = "Москва"
+	Irkutsk         CityName = "Иркутск"
+	SaintPetersburg CityName = "Санкт-Петербург"
+	Vladivostok     CityName = "Владивосток"
 )
 
-var Cities = []CityName{Chelyabinsk, Moskow, Irkutsk, SanktPeterburg, Vladivostok}
+var Cities = []CityName{Chelyabinsk, Moscow, Irkutsk, SaintPetersburg, Vladivostok}
 
 type Data struct {
 	TMin int
@@ -35,8 +35,8 @@ type Weather interface {
 }
 
 var (
-	ErrCityNotFound = errors.New("Города нет в справочнике")
-	ErrGetPage      = errors.New("Ошибка получения страницы")
+	ErrCityNotFound = errors.New("города нет в справочнике")
+	ErrGetPage      = errors.New("ошибка получения страницы")
 	timeout         = time.Second * 10
 )
 
@@ -64,9 +64,9 @@ func GetPage(ctx context.Context, url string) (string, error) {
 	resp, err := http.DefaultClient.Do(req)
 
 	if err != nil {
-		return "", fmt.Errorf("Ошибка запроса страницы: %v", err)
+		return "", fmt.Errorf("ошибка запроса страницы: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("%w: %s (код %d)", ErrGetPage, url, resp.StatusCode)
@@ -74,7 +74,7 @@ func GetPage(ctx context.Context, url string) (string, error) {
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return "", fmt.Errorf("Ошибка чтения страницы: %v", err)
+		return "", fmt.Errorf("ошибка чтения страницы: %v", err)
 	}
 
 	return string(body), nil

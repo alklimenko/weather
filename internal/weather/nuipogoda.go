@@ -24,11 +24,11 @@ func NewNuipogoda() Weather {
 }
 
 var citiesIdsNuipogoda = map[CityName]string{
-	Chelyabinsk:    "chelyabinsk",
-	Moskow:         "msk",
-	Irkutsk:        "irkutsk",
-	Vladivostok:    "vladivostok",
-	SanktPeterburg: "spb",
+	Chelyabinsk:     "chelyabinsk",
+	Moscow:          "msk",
+	Irkutsk:         "irkutsk",
+	Vladivostok:     "vladivostok",
+	SaintPetersburg: "spb",
 }
 
 func (g *nuipogodaWeather) getCityId(city CityName) (string, error) {

@@ -35,7 +35,7 @@ func New() DB {
 	}
 	d.loc, err = time.LoadLocation("Europe/Moscow")
 	if err != nil {
-		log.Fatalf("🚫 Ошибка получения временной зомы: %v", err)
+		log.Fatalf("🚫 Ошибка получения временной зоны: %v", err)
 	}
 	if _, err := d.db.Exec(forecastSchema()); err != nil {
 		log.Fatalf("🚫 Ошибка создания таблицы прогнозов: %v", err)
@@ -56,7 +56,7 @@ func (d *db) Save(ctx context.Context, city weather.CityName, provider string, d
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	// Каждый элемент data — прогноз на день day+offset.
 	// Сохраняем его в строку этого дня в колонки min<offset>/max<offset>,

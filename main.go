@@ -28,19 +28,14 @@ func main() {
 		weather.NewYandex(),
 		weather.NewRambler(),
 		weather.NewNuipogoda(),
+		weather.NewMeteoprog(),
 	)
 
 	c.Start()
 	log.Info("🌤️Сбор статистики погоды запущен!")
 
-forLoop:
-	for {
-		select {
-		case <-ctx.Done():
-			log.Info("💦Завершаем работу")
-			break forLoop
-		}
-	}
+	<-ctx.Done()
+	log.Info("💦Завершаем работу")
 
 	c.Stop()
 	log.Info("⛈️Работа завершена")
@@ -72,6 +67,7 @@ func cronTasks(ctx context.Context, c cron.Cron, d db.DB, wps ...weather.Weather
 		log.Fatalf("⚡️Неверное количество провайдеров: %d", len(wps))
 	}
 	for i, wp := range wps {
+		run(ctx, wp, d)
 		if err := c.Add(fmt.Sprintf("%d 12 * * *", i), wp.GetProvider(), func() {
 			run(ctx, wp, d)
 		}); err != nil {

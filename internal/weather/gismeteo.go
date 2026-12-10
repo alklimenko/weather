@@ -24,11 +24,11 @@ func NewGismeteo() Weather {
 }
 
 var citiesIdsGismeteo = map[CityName]string{
-	Chelyabinsk:    "weather-chelyabinsk-4565",
-	Moskow:         "weather-moscow-4368",
-	Irkutsk:        "weather-irkutsk-4787",
-	Vladivostok:    "weather-vladivostok-4877",
-	SanktPeterburg: "weather-sankt-peterburg-4079",
+	Chelyabinsk:     "weather-chelyabinsk-4565",
+	Moscow:          "weather-moscow-4368",
+	Irkutsk:         "weather-irkutsk-4787",
+	Vladivostok:     "weather-vladivostok-4877",
+	SaintPetersburg: "weather-sankt-peterburg-4079",
 }
 
 func (g *gismeteoWeather) getCityId(city CityName) (string, error) {
