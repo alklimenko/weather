@@ -34,3 +34,6 @@ go.work.sum
 .vscode/
 bin/
 data.db
+
+# macOS
+.DS_Store

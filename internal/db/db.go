@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -19,6 +20,18 @@ var timeout = time.Second * 5
 
 type DB interface {
 	Save(ctx context.Context, city weather.CityName, provider string, data weather.Data30) error
+	Close() error
+}
+
+const defaultDBPath = "./data.db"
+
+// dbPath возвращает путь к файлу БД. По умолчанию — относительно текущего
+// каталога, но его можно переопределить переменной окружения WEATHER_DB.
+func dbPath() string {
+	if p := os.Getenv("WEATHER_DB"); p != "" {
+		return p
+	}
+	return defaultDBPath
 }
 
 type db struct {
@@ -29,7 +42,7 @@ type db struct {
 func New() DB {
 	d := db{}
 	var err error
-	d.db, err = sql.Open("sqlite3", "./data.db")
+	d.db, err = sql.Open("sqlite3", dbPath())
 	if err != nil {
 		log.Fatalf("🚫 Ошибка подключения к БД: %v", err)
 	}
@@ -61,7 +74,12 @@ func (d *db) Save(ctx context.Context, city weather.CityName, provider string, d
 	// Каждый элемент data — прогноз на день day+offset.
 	// Сохраняем его в строку этого дня в колонки min<offset>/max<offset>,
 	// не трогая остальные колонки, заполненные другими запусками.
+	// Провайдер может вернуть меньше 30 дней — сохраняем только реальные дни,
+	// чтобы не затирать будущие прогнозы нулями.
 	for offset, v := range data {
+		if offset >= forecastDays {
+			break
+		}
 		target := day.AddDate(0, 0, offset).Unix()
 		query := fmt.Sprintf(
 			`INSERT INTO forecast (day, provider, city, min%d, max%d) VALUES (?, ?, ?, ?, ?)
@@ -77,6 +95,14 @@ func (d *db) Save(ctx context.Context, city weather.CityName, provider string, d
 		return err
 	}
 	return nil
+}
+
+// Close закрывает соединение с базой данных.
+func (d *db) Close() error {
+	if d.db == nil {
+		return nil
+	}
+	return d.db.Close()
 }
 
 // forecastSchema создаёт таблицу, в которой хранится прогноз на каждый день

@@ -2,7 +2,7 @@ package weather
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -47,6 +47,7 @@ type rangeWeatherItem struct {
 	NightTemperature int  `json:"night_temperature"`
 	DayTemperature   int  `json:"day_temperature"`
 	Date             Date `json:"date"`
+	IsPrevDate       bool `json:"is_prev_date"`
 }
 
 type ramblerWeatherData struct {
@@ -66,7 +67,7 @@ func (g *ramblerWeather) getURL(city CityName) (string, error) {
 	return fmt.Sprintf("https://weather.rambler.ru/api/v3/month/?url_path=%s", id), nil
 }
 
-func (g *ramblerWeather) GetWeather(ctx context.Context, city CityName) (*Data30, error) {
+func (g *ramblerWeather) GetWeather(ctx context.Context, city CityName) (Data30, error) {
 	url, err := g.getURL(city)
 	if err != nil {
 		return nil, err
@@ -77,44 +78,35 @@ func (g *ramblerWeather) GetWeather(ctx context.Context, city CityName) (*Data30
 		return nil, err
 	}
 
-	w := ramblerWeatherData{}
-	err = json.Unmarshal([]byte(page), &w)
-	if err != nil {
-		return nil, err
+	var w ramblerWeatherData
+	if err := json.Unmarshal([]byte(page), &w); err != nil {
+		return nil, fmt.Errorf("ошибка разбора ответа Rambler: %w", err)
 	}
 
 	slices.SortFunc(w.RangeWeather, func(a, b rangeWeatherItem) int {
-		if a.Date.Time().Before(b.Date.Time()) {
-			return -1
-		}
-		if a.Date.Time().After(b.Date.Time()) {
-			return 1
-		}
-		return 0
+		return a.Date.Time().Compare(b.Date.Time())
 	})
 
-	now := time.Now()
-	n := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-
-	idx := 0
-	for i, item := range w.RangeWeather {
-		if n.Before(item.Date.Time()) {
+	res := make(Data30, 0, maxDays)
+	for _, v := range w.RangeWeather {
+		if len(res) >= maxDays {
 			break
 		}
-		idx = i
-	}
-
-	w.RangeWeather = w.RangeWeather[idx:]
-
-	var res Data30
-	for i, v := range w.RangeWeather {
-		if i >= len(res) {
-			break
+		// is_prev_date помечает прошедшие дни — пропускаем их.
+		if v.IsPrevDate {
+			continue
 		}
-		res[i].TMin = v.NightTemperature
-		res[i].TMax = v.DayTemperature
+		res = append(res, Data{
+			TMin: v.NightTemperature,
+			TMax: v.DayTemperature,
+		})
 	}
-	return &res, nil
+
+	if len(res) == 0 {
+		return nil, fmt.Errorf("%w (%s)", ErrNoData, city)
+	}
+
+	return res, nil
 }
 
 func (g *ramblerWeather) GetProvider() string {

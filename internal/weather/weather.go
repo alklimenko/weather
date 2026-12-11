@@ -27,21 +27,56 @@ type Data struct {
 	TMax int
 }
 
-type Data30 [30]Data
+// Data30 — прогноз, начиная с сегодняшнего дня. Длина может быть меньше 30,
+// если провайдер отдаёт меньше дней (например, в конце месяца).
+type Data30 []Data
+
+// maxDays — максимальное количество дней, которое хранится в БД
+// (колонки min0..max29).
+const maxDays = 30
 
 type Weather interface {
-	GetWeather(ctx context.Context, City CityName) (*Data30, error)
+	GetWeather(ctx context.Context, City CityName) (Data30, error)
 	GetProvider() string
 }
 
 var (
 	ErrCityNotFound = errors.New("города нет в справочнике")
 	ErrGetPage      = errors.New("ошибка получения страницы")
-	timeout         = time.Second * 10
+	ErrNoData       = errors.New("провайдер не вернул данные о погоде")
 )
 
-func getCityId(city CityName, sitiesIds map[CityName]string) (string, error) {
-	id, ok := sitiesIds[city]
+const (
+	timeout      = time.Second * 10
+	maxBodyBytes = 8 << 20 // 8 МиБ
+)
+
+var httpClient = &http.Client{
+	Transport: &http.Transport{
+		MaxIdleConns:        20,
+		MaxIdleConnsPerHost: 4,
+		IdleConnTimeout:     30 * time.Second,
+	},
+}
+
+// moscowLocation — часовой пояс, в котором трактуются календарные даты.
+// При неудаче загрузки зоны используется UTC.
+var moscowLocation = func() *time.Location {
+	if loc, err := time.LoadLocation("Europe/Moscow"); err == nil {
+		return loc
+	}
+	return time.UTC
+}()
+
+// todayUTC возвращает полночь по московской календарной дате в формате UTC.
+// Такой же формат ключа дня используется в пакете db.
+func todayUTC() time.Time {
+	now := time.Now().In(moscowLocation)
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+func getCityId(city CityName, citiesIds map[CityName]string) (string, error) {
+	id, ok := citiesIds[city]
 	if !ok {
 		return "", ErrCityNotFound
 	}
@@ -51,6 +86,7 @@ func getCityId(city CityName, sitiesIds map[CityName]string) (string, error) {
 func GetPage(ctx context.Context, url string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", err
@@ -59,12 +95,10 @@ func GetPage(ctx context.Context, url string) (string, error) {
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	req.Header.Set("Accept-Language", "ru-RU,ru;q=0.9,en;q=0.8")
-	req.Close = true
 
-	resp, err := http.DefaultClient.Do(req)
-
+	resp, err := httpClient.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("ошибка запроса страницы: %v", err)
+		return "", fmt.Errorf("ошибка запроса страницы %q: %w", url, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -72,9 +106,12 @@ func GetPage(ctx context.Context, url string) (string, error) {
 		return "", fmt.Errorf("%w: %s (код %d)", ErrGetPage, url, resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))
 	if err != nil {
-		return "", fmt.Errorf("ошибка чтения страницы: %v", err)
+		return "", fmt.Errorf("ошибка чтения страницы %q: %w", url, err)
+	}
+	if int64(len(body)) > maxBodyBytes {
+		return "", fmt.Errorf("страница %q превышает лимит %d байт", url, maxBodyBytes)
 	}
 
 	return string(body), nil

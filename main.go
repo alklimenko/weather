@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"runtime/debug"
+	"syscall"
+
 	"weather/internal/db"
 	"weather/internal/log"
 	"weather/internal/weather"
@@ -14,13 +17,16 @@ import (
 )
 
 func main() {
-	ctx0, cancel1 := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer cancel1()
-
-	ctx, cancel2 := signal.NotifyContext(ctx0, os.Kill)
-	defer cancel2()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	d := db.New()
+	defer func() {
+		if err := d.Close(); err != nil {
+			log.Errorf("🚫 Ошибка закрытия БД: %v", err)
+		}
+	}()
+
 	c := cron.New(ctx, &job.Config{}, log.DefaultLogger)
 
 	cronTasks(ctx, c, d,
@@ -38,13 +44,15 @@ func main() {
 	log.Info("💦Завершаем работу")
 
 	c.Stop()
+	c.Wait()
 	log.Info("⛈️Работа завершена")
 }
 
 func run(ctx context.Context, wp weather.Weather, db db.DB) {
 	defer func() {
 		if r := recover(); r != nil {
-			log.Fatalf("☔️Паника в run (%s)", wp.GetProvider())
+			// Паника в одном провайдере не должна ронять весь сервер.
+			log.Errorf("☔️Паника в run (%s): %v\n%s", wp.GetProvider(), r, debug.Stack())
 		}
 	}()
 	for _, city := range weather.Cities {
@@ -53,8 +61,7 @@ func run(ctx context.Context, wp weather.Weather, db db.DB) {
 			log.Errorf("⚡️Ошибка получения погоды для города %s провайдер погоды %s: %v", city, wp.GetProvider(), err)
 			continue
 		}
-		err = db.Save(ctx, city, wp.GetProvider(), *data)
-		if err != nil {
+		if err := db.Save(ctx, city, wp.GetProvider(), data); err != nil {
 			log.Errorf("⚡Ошибка сохранения погоды для города %s провайдер погоды %s: %v", city, wp.GetProvider(), err)
 			continue
 		}
@@ -67,11 +74,22 @@ func cronTasks(ctx context.Context, c cron.Cron, d db.DB, wps ...weather.Weather
 		log.Fatalf("⚡️Неверное количество провайдеров: %d", len(wps))
 	}
 	for i, wp := range wps {
-		run(ctx, wp, d)
-		if err := c.Add(fmt.Sprintf("%d 12 * * *", i), wp.GetProvider(), func() {
+		if err := c.Add(fmt.Sprintf("%d 5,12 * * *", i), wp.GetProvider(), func() {
 			run(ctx, wp, d)
 		}); err != nil {
 			log.Fatalf("⚡️Ошибка создания задания для провайдера %s: %v", wp.GetProvider(), err)
 		}
 	}
+
+	// Первичный сбор запускаем в фоне, чтобы не блокировать старт сервера.
+	go func() {
+		for _, wp := range wps {
+			select {
+			case <-ctx.Done():
+				return
+			default:
+			}
+			run(ctx, wp, d)
+		}
+	}()
 }

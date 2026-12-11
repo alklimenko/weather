@@ -3,7 +3,6 @@ package weather
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/antchfx/htmlquery"
@@ -44,7 +43,7 @@ func (g *yandexWeather) getURL(city CityName) (string, error) {
 	return fmt.Sprintf("https://yandex.ru/pogoda/ru/%s/month", id), nil
 }
 
-func (g *yandexWeather) GetWeather(ctx context.Context, city CityName) (*Data30, error) {
+func (g *yandexWeather) GetWeather(ctx context.Context, city CityName) (Data30, error) {
 	url, err := g.getURL(city)
 	if err != nil {
 		return nil, err
@@ -60,35 +59,34 @@ func (g *yandexWeather) GetWeather(ctx context.Context, city CityName) (*Data30,
 		return nil, err
 	}
 
-	var res Data30
 	links := htmlquery.Find(doc, g.dayLocXPath)
-	for i, link := range links {
-		if i > 29 {
+	res := make(Data30, 0, maxDays)
+	for _, link := range links {
+		if len(res) >= maxDays {
 			break
 		}
 
-		maxtNode := htmlquery.FindOne(link, g.maxTLocXPath)
-		maxtstr := htmlquery.InnerText(maxtNode)
-		maxtstr = NormNumber(maxtstr)
-		maxt, err := strconv.Atoi(maxtstr)
-		if err != nil {
-			return nil, err
-		}
-		mintNode := htmlquery.FindOne(link, g.minTLocXPath)
-		mintstr := htmlquery.InnerText(mintNode)
-		mintstr = NormNumber(mintstr)
-		mint, err := strconv.Atoi(mintstr)
+		maxt, err := intText(htmlquery.FindOne(link, g.maxTLocXPath))
 		if err != nil {
 			return nil, err
 		}
 
-		res[i] = Data{
+		mint, err := intText(htmlquery.FindOne(link, g.minTLocXPath))
+		if err != nil {
+			return nil, err
+		}
+
+		res = append(res, Data{
 			TMax: maxt,
 			TMin: mint,
-		}
+		})
 	}
 
-	return &res, nil
+	if len(res) == 0 {
+		return nil, fmt.Errorf("%w (%s)", ErrNoData, city)
+	}
+
+	return res, nil
 }
 
 func (g *yandexWeather) GetProvider() string {
