@@ -1,7 +1,7 @@
 github.com/alklimenko/colorlog v1.0.0 h1:sI2q1hnw6MyU+CyIOmwX+V7knHMHFHiMY6GJkoaibA8=
 github.com/alklimenko/colorlog v1.0.0/go.mod h1:cDT3HMvDG/H5nU723qHpho7Z2qnMLf/Ax4w1o/Pd/QY=
-github.com/alklimenko/cron v1.0.0 h1:+rnDo3ChEzElrpFDfJCFb7I0GKZI1ATDPo1TbESKBlA=
-github.com/alklimenko/cron v1.0.0/go.mod h1:D5ilO8T6rPTaY2RZfQLibc5jTRyMjIM1H8AZeERJCII=
+github.com/alklimenko/cron v1.0.2 h1:Q8X5fGiZ6qAl4ejOFaaY8UyMYX6/+TUUaZEHhjzehio=
+github.com/alklimenko/cron v1.0.2/go.mod h1:D5ilO8T6rPTaY2RZfQLibc5jTRyMjIM1H8AZeERJCII=
 github.com/antchfx/htmlquery v1.3.7 h1:KCUklE1EO/xm6iS3CWx6iatFlcnENBk4I4UYa2pBmLU=
 github.com/antchfx/htmlquery v1.3.7/go.mod h1:/uBTMnFEl6LaBlIgw3KZ+c061tAQdlfbCXObZoxwQf4=
 github.com/antchfx/xpath v1.3.9 h1:muXJSod6jRzhsiUjvduNSxsRSptFZ2GOJ1oMD1QkPSA=

@@ -17,7 +17,7 @@ import (
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, os.Kill)
 	defer stop()
 
 	d := db.New()
@@ -91,5 +91,6 @@ func cronTasks(ctx context.Context, c cron.Cron, d db.DB, wps ...weather.Weather
 			}
 			run(ctx, wp, d)
 		}
+		log.Info("⛅️Первичный сбор завершен!")
 	}()
 }
