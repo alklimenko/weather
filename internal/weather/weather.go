@@ -51,6 +51,13 @@ const (
 	maxBodyBytes = 8 << 20 // 8 МиБ
 )
 
+// retryDelays — паузы перед повторными попытками получить страницу.
+var retryDelays = []time.Duration{
+	10 * time.Second,
+	20 * time.Second,
+	30 * time.Second,
+}
+
 var httpClient = &http.Client{
 	Transport: &http.Transport{
 		MaxIdleConns:        20,
@@ -84,6 +91,24 @@ func getCityId(city CityName, citiesIds map[CityName]string) (string, error) {
 }
 
 func GetPage(ctx context.Context, url string) (string, error) {
+	page, err := getPageOnce(ctx, url)
+	for i := 0; err != nil && i < len(retryDelays); i++ {
+		timer := time.NewTimer(retryDelays[i])
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return "", err
+		case <-timer.C:
+		}
+		page, err = getPageOnce(ctx, url)
+	}
+	if err != nil {
+		return "", err
+	}
+	return page, nil
+}
+
+func getPageOnce(ctx context.Context, url string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 

@@ -37,3 +37,4 @@ data.db
 
 # macOS
 .DS_Store
+/opencode.json
